@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EmailNotConfiguredError, sendNotificationEmail } from "@/lib/server/email";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { FormRejectedError, MAX, checkHumanSignals, isBotRequest, optionalLine, optionalText, requiredEmail, requiredLine } from "@/lib/server/formGuard";
 
 export async function POST(request: NextRequest) {
   let payload: unknown;
@@ -15,14 +14,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { name, email, team, link, note } = payload as Record<string, unknown>;
-
-  if (
-    typeof name !== "string" || !name.trim() ||
-    typeof email !== "string" || !EMAIL_RE.test(email)
-  ) {
-    return NextResponse.json({ error: "Missing or invalid required fields." }, { status: 400 });
+  const body = payload as Record<string, unknown>;
+  let fields;
+  try {
+    checkHumanSignals(body);
+    fields = {
+      name: requiredLine(body.name, MAX.name),
+      email: requiredEmail(body.email),
+      team: optionalLine(body.team, MAX.short),
+      link: optionalLine(body.link, MAX.link),
+      note: optionalText(body.note, MAX.message),
+    };
+  } catch (err) {
+    if (err instanceof FormRejectedError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    throw err;
   }
+
+  if (await isBotRequest()) {
+    return NextResponse.json({ error: "We couldn't verify your submission. Please email info@elementpay.net instead." }, { status: 403 });
+  }
+
+  const { name, email, team, link, note } = fields;
 
   const toEmail = process.env.CAREERS_TO_EMAIL || process.env.CONTACT_TO_EMAIL;
   if (!toEmail) {
@@ -35,15 +49,15 @@ export async function POST(request: NextRequest) {
     "",
     `Name: ${name}`,
     `Email: ${email}`,
-    `Team: ${typeof team === "string" && team ? team : "—"}`,
-    `Link: ${typeof link === "string" && link.trim() ? link : "—"}`,
-    `Note: ${typeof note === "string" && note.trim() ? note : "—"}`,
+    `Team: ${team || "—"}`,
+    `Link: ${link || "—"}`,
+    `Note: ${note || "—"}`,
   ].join("\n");
 
   try {
     await sendNotificationEmail({
       to: toEmail,
-      subject: `Careers application: ${name}${typeof team === "string" && team ? ` (${team})` : ""}`,
+      subject: `Careers application: ${name}${team ? ` (${team})` : ""}`,
       text,
       replyTo: { email, name },
     });

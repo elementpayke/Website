@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EmailNotConfiguredError, sendNotificationEmail } from "@/lib/server/email";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { FormRejectedError, MAX, checkHumanSignals, isBotRequest, optionalLine, optionalText, requiredEmail, requiredLine } from "@/lib/server/formGuard";
 
 export async function POST(request: NextRequest) {
   let payload: unknown;
@@ -15,16 +14,34 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { name, email, company, need, message, role, website, headquarters, businessType, goLive } = payload as Record<string, unknown>;
-  const opt = (v: unknown) => (typeof v === "string" && v.trim() ? v : "—");
-
-  if (
-    typeof name !== "string" || !name.trim() ||
-    typeof email !== "string" || !EMAIL_RE.test(email) ||
-    typeof company !== "string" || !company.trim()
-  ) {
-    return NextResponse.json({ error: "Missing or invalid required fields." }, { status: 400 });
+  const body = payload as Record<string, unknown>;
+  let fields;
+  try {
+    checkHumanSignals(body);
+    fields = {
+      name: requiredLine(body.name, MAX.name),
+      email: requiredEmail(body.email),
+      company: requiredLine(body.company, MAX.short),
+      need: requiredLine(body.need, MAX.link),
+      role: optionalLine(body.role, MAX.short),
+      website: optionalLine(body.website, MAX.link),
+      headquarters: optionalLine(body.headquarters, MAX.short),
+      businessType: optionalLine(body.businessType, MAX.short),
+      goLive: optionalLine(body.goLive, MAX.short),
+      message: optionalText(body.message, MAX.message),
+    };
+  } catch (err) {
+    if (err instanceof FormRejectedError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    throw err;
   }
+
+  if (await isBotRequest()) {
+    return NextResponse.json({ error: "We couldn't verify your submission. Please email info@elementpay.net instead." }, { status: 403 });
+  }
+
+  const { name, email, company, need, message, role, website, headquarters, businessType, goLive } = fields;
 
   const toEmail = process.env.CONTACT_TO_EMAIL;
   if (!toEmail) {
@@ -42,14 +59,14 @@ export async function POST(request: NextRequest) {
     "",
     `Name: ${name}`,
     `Email: ${email}`,
-    `Job title: ${opt(role)}`,
+    `Job title: ${role || "—"}`,
     `Company: ${company}`,
-    `Website: ${opt(website)}`,
-    `Headquarters: ${opt(headquarters)}`,
-    `Business type: ${opt(businessType)}`,
-    `Needs: ${opt(need)}`,
-    `Go live: ${opt(goLive)}`,
-    `Message: ${opt(message)}`,
+    `Website: ${website || "—"}`,
+    `Headquarters: ${headquarters || "—"}`,
+    `Business type: ${businessType || "—"}`,
+    `Needs: ${need || "—"}`,
+    `Go live: ${goLive || "—"}`,
+    `Message: ${message || "—"}`,
   ].join("\n");
 
   try {

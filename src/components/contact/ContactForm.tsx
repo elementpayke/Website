@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Honeypot from "@/components/forms/Honeypot";
 import { focus, hover } from "@/lib/design/pseudo";
 
 // Design: contact.dc.html ("Talk to sales").
@@ -52,6 +53,8 @@ function ContactFormInner() {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [startedAt] = useState(() => Date.now());
+  const [callbackUrl, setCallbackUrl] = useState("");
 
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setF((s) => ({ ...s, [k]: e.target.value }));
@@ -79,6 +82,8 @@ function ContactFormInner() {
           headquarters: f.hq,
           businessType: f.type,
           goLive: when >= 0 ? WHENS[when] : "",
+          callbackUrl,
+          elapsedMs: Date.now() - startedAt,
         }),
       });
       if (!res.ok) {
@@ -121,7 +126,8 @@ function ContactFormInner() {
   }
 
   return (
-    <form onSubmit={submit} noValidate style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 28 }}>
+    <form onSubmit={submit} noValidate style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 28 }}>
+      <Honeypot value={callbackUrl} onChange={setCallbackUrl} />
       <fieldset style={fieldset}>
         <legend style={legend}>About you</legend>
         <div style={grid2}>

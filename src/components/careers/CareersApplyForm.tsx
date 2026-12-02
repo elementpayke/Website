@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Honeypot from "@/components/forms/Honeypot";
 import { COLOR } from "@/lib/brand";
 import { hover } from "@/lib/design/pseudo";
 
@@ -26,6 +27,8 @@ export default function CareersApplyForm() {
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [startedAt] = useState(() => Date.now());
+  const [callbackUrl, setCallbackUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
@@ -65,7 +68,7 @@ export default function CareersApplyForm() {
           const res = await fetch("/api/careers", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, team, link, note }),
+            body: JSON.stringify({ name, email, team, link, note, callbackUrl, elapsedMs: Date.now() - startedAt }),
           });
           if (!res.ok) {
             const body = await res.json().catch(() => null);
@@ -78,8 +81,9 @@ export default function CareersApplyForm() {
           setSubmitting(false);
         }
       }}
-      style={{ display: "grid", gap: 16 }}
+      style={{ display: "grid", gap: 16, position: "relative" }}
     >
+      <Honeypot value={callbackUrl} onChange={setCallbackUrl} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 14 }}>
         <label style={{ display: "grid", gap: 8, fontSize: 13, fontWeight: 600 }}>
           Full name
