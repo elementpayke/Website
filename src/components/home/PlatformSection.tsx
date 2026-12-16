@@ -125,10 +125,10 @@ export default function PlatformSection() {
               <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#5ED6B4" }} />
             </div>
             <pre style={{ margin: 0, padding: "16px 18px", fontFamily: "var(--font-label)", fontSize: 12.5, lineHeight: 1.75, overflowX: "auto" }}>
-              <span style={{ color: "#A79EFF" }}>POST</span> /v1/payouts{"\n"}
-              {"{ \"amount\": 1000, \"currency\": \"KES\",\n  \"rail\": \"mpesa\", \"reference\": \"INV-208\" }"}
+              <span style={{ color: "#A79EFF" }}>POST</span> /api/v1/partner/orders/quote{"\n"}
+              {"{ \"order_type\": \"OffRamp\",\n  \"crypto_amount\": 1000,\n  \"country\": \"KE\", \"currency\": \"KES\", … }"}
               {"\n"}
-              <span style={{ color: "#5ED6B4" }}>→ webhook: payout.settled</span>
+              <span style={{ color: "#5ED6B4" }}>→ webhook: order.settled</span>
             </pre>
           </div>
           <Link href="/payments-api" style={{ alignSelf: "flex-start", fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: 14, color: PURPLE }}>

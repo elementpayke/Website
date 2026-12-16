@@ -211,7 +211,7 @@ export const PRODUCTS: Record<ProductSlug, ProductData> = {
     specs: [["Style", "REST and JSON"], ["Auth", "Keys per environment"], ["Events", "Signed webhooks"], ["Sandbox", "Full test environment"]],
     cta: ["Read the docs", "https://partners.elementpay.net/"],
     demoTitle: "Your first payout.",
-    demoSub: "One call creates the order. Webhooks tell you when it has settled.",
+    demoSub: "Quote the order, then accept it. Webhooks tell you when it has settled.",
     features: [
       ["Orders", "One object for collections and payouts, whatever the rail."],
       ["Quotes", "Request a rate, lock it, then confirm."],

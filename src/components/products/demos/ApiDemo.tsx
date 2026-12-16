@@ -5,37 +5,91 @@ import { COLOR } from "@/lib/brand";
 
 const TABS = ["cURL", "Node", "Python"];
 const CODE = [
-  `curl https://api.elementpay.net/v1/payouts \\
-  -H "Authorization: Bearer $EP_KEY" \\
-  -d amount=2500 \\
-  -d source_currency=USDC \\
-  -d destination[country]=KE \\
-  -d destination[rail]=mpesa \\
-  -d destination[phone]=+254712345678`,
-  `const payout = await elementpay.payouts.create({
-  amount: 2500,
-  source_currency: "USDC",
-  destination: {
-    country: "KE",
-    rail: "mpesa",
-    phone: "+254712345678"
-  }
-});`,
-  `payout = elementpay.Payout.create(
-    amount=2500,
-    source_currency="USDC",
-    destination={
-        "country": "KE",
-        "rail": "mpesa",
-        "phone": "+254712345678",
+  `curl https://api.elementpay.net/api/v1/partner/orders/quote \\
+  -H "X-API-Key: $EP_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "order_type": "OffRamp",
+    "country": "KE",
+    "currency": "KES",
+    "crypto_amount": 2500,
+    "customer_id": "<approved pcus_ id>",
+    "asset": {
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "currency": "USDC",
+      "network": "BASE"
     },
-)`,
+    "payment_method": {
+      "type": "mobile_money",
+      "phone_number": "+254712345678",
+      "network_id": "<id from /partner/catalog>"
+    },
+    "refund_address": "<your wallet address>"
+  }'`,
+  `const res = await fetch(
+  "https://api.elementpay.net/api/v1/partner/orders/quote",
+  {
+    method: "POST",
+    headers: {
+      "X-API-Key": process.env.EP_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      order_type: "OffRamp",
+      country: "KE",
+      currency: "KES",
+      crypto_amount: 2500,
+      customer_id: "<approved pcus_ id>",
+      asset: {
+        token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        currency: "USDC",
+        network: "BASE",
+      },
+      payment_method: {
+        type: "mobile_money",
+        phone_number: "+254712345678",
+        network_id: "<id from /partner/catalog>",
+      },
+      refund_address: "<your wallet address>",
+    }),
+  },
+);
+if (!res.ok) throw new Error("Quote failed: " + res.status);
+const { data: quote } = await res.json();`,
+  `import os
+import requests
+
+res = requests.post(
+    "https://api.elementpay.net/api/v1/partner/orders/quote",
+    headers={"X-API-Key": os.environ["EP_KEY"]},
+    json={
+        "order_type": "OffRamp",
+        "country": "KE",
+        "currency": "KES",
+        "crypto_amount": 2500,
+        "customer_id": "<approved pcus_ id>",
+        "asset": {
+            "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "currency": "USDC",
+            "network": "BASE",
+        },
+        "payment_method": {
+            "type": "mobile_money",
+            "phone_number": "+254712345678",
+            "network_id": "<id from /partner/catalog>",
+        },
+        "refund_address": "<your wallet address>",
+    },
+    timeout=30,
+)
+res.raise_for_status()
+quote = res.json()["data"]`,
 ];
 const EVENTS: Array<[string, string, string]> = [
-  ["order.created", "2,500 USDC → KES, M-Pesa", "09:41:02"],
-  ["quote.locked", "1 USDC = 127.46 KES", "09:41:02"],
-  ["payout.routed", "Safaricom M-Pesa · Kenya", "09:41:05"],
-  ["payout.settled", "KES 318,650 delivered", "09:41:36"],
+  ["POST /partner/orders/quote", "2,500 USDC → KES · 1 USDC = 127.46 KES", "09:41:02"],
+  ["POST /partner/orders/{quote_id}/accept", "Safaricom M-Pesa · Kenya", "09:41:05"],
+  ["order.processing", "Webhook · payout started", "09:41:05"],
+  ["order.settled", "Webhook · KES 318,650 delivered", "09:41:36"],
 ];
 
 function segStyle(on: boolean) {
@@ -66,7 +120,7 @@ export default function ApiDemo() {
         </pre>
       </div>
       <div style={{ borderRadius: 24, background: "#fff", padding: 24, display: "grid", gap: 0, alignContent: "start" }}>
-        <div style={{ fontFamily: "var(--font-label)", fontSize: 12, color: COLOR.muted, marginBottom: 12 }}>WEBHOOK EVENTS · ORDER ord_8f3c21</div>
+        <div style={{ fontFamily: "var(--font-label)", fontSize: 12, color: COLOR.muted, marginBottom: 12 }}>ORDER TIMELINE · OFFRAMP</div>
         {EVENTS.map(([n, d, t], i) => (
           <div key={n} style={{ display: "grid", gridTemplateColumns: "16px 1fr auto", gap: 14, alignItems: "start" }}>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "center", height: "100%" }}>
